@@ -21,6 +21,8 @@ spec:
         releaseName: hermans-code-budget
         valuesObject:
           actual:
+            image:
+              tag: 26.7.0-alpine
             persistence:
               enabled: true
               size: 10Gi
