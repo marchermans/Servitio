@@ -44,7 +44,7 @@ spec:
                     - budget.hermans-code.com
 
           enableActual:
-            enabled: true
+            enabled: false
             image:
               repository: 2manyvcos/enable-actual
               tag: 2.4.2
