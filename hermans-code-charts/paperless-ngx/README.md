@@ -10,8 +10,11 @@ and referenced by both deployments. The encrypted value is bound to the
 `paperless-database-credentials` name and `hermans-code-paperless` namespace.
 Changing either requires resealing the existing database password.
 
+Paperless 3 uses a separate sealed signing key. Rotating it invalidates existing
+sessions and signed tokens. Duplicate documents are rejected and deleted from
+the consume directory; archive file generation defaults to always.
+
 Before deploying, back up PostgreSQL and the document volumes, and review the
 Argo CD diff carefully. Paperless automated sync is disabled in this repository.
-Moving the password to a Secret changes both pod templates and restarts those
-workloads. The live parent Application is paused separately; do not resume it
-until its source contains the intended Paperless sync policy.
+Major upgrades run database migrations; rollback requires restoring a compatible
+database and document backup.

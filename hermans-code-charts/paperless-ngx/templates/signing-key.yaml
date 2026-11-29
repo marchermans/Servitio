@@ -1,0 +1,16 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: paperless-signing-key
+  namespace: hermans-code-paperless
+spec:
+  encryptedData:
+    secret-key: AgC2oby1E9of0MyEYw47eUQ8xXlafodNWAV/uGS31gfiftmtznaR46nEw5ba/3DE6i5ZUTHDzLWJjBN8Pcj0HfLis+sgz5BfPbVQnrHCX/ARB2KobntUbPQRNAMcRjBEEvxAFDzDh2wcg7W9un07nydRKzOUfoRxBsaOK5QJcupCjSuVTeEnWg8p9qC6DWcUR+nGeFiuEjY419we/lxj/UrKSD7VSCpzx34CTOCN75AYMpa+yGx4WuaAWVf7fyN5dG1bAkd9QSOT0QbDe690/eEL81ilf4giVCneiEJLLpl7vqPlPfAsNP8EkOLGMxzrBlbuSB3LY66GdXcsHiVr8/4xC8dHGZAwjv15KstDZzGNTyfm27vAdQawuz9Rget4I66qfLhLS7/zYC0NIHg548MSzwdB7Z4Gt60EUqHk+dOGiGa47R9TakDaKWUMhzT6hNg4DJGbldCjA7kQMTsm2oBjJhZ1N0zHXQ53MK56bJmCue1/DPjR/kL3LGFGN8WnreM1laqTUtuBXrXJnQ25Oh5mJ+uT4qS0Rb3cRDFCFKQHVkq77fCL4WtSrQddi+Dyj9dZQi/VFiCAGGb1mbV2bcsStcqAqR+GSAjPQb/Ub90umjQG51mFG3UX57BBf1rsdIJlPvVsPfpu2g+4PuVZsHHSeg5aXakdwPgBLo8WAKXdF9baIvaZcDwv5tRSPEM8akv16mCYey6xRWoNwM9K7/d3C8gULdSL695eVbEC6loVtSwGwn3dlBHqXCpnHy/V0LMY5P27GDRXe0qishDqnWY9hCUJPKtqhqtS+MTA8Yqtm7RzcluJDQ==
+  template:
+    metadata:
+      name: paperless-signing-key
+      namespace: hermans-code-paperless
+    type: Opaque

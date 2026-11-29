@@ -1,7 +1,10 @@
 paperless:
-  image: ghcr.io/paperless-ngx/paperless-ngx:2.20.15
+  image: ghcr.io/paperless-ngx/paperless-ngx:3.5.1
   env:
-    values: {}
+    values:
+      PAPERLESS_DBENGINE: postgresql
+      PAPERLESS_CONSUMER_DELETE_DUPLICATES: "true"
+      PAPERLESS_ARCHIVE_FILE_GENERATION: always
   persistence:
     data:
       size: 100Gi
@@ -39,3 +42,7 @@ tika:
 databaseSecret:
   name: paperless-database-credentials
   key: password
+
+signingSecret:
+  name: paperless-signing-key
+  key: secret-key

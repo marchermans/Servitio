@@ -37,6 +37,11 @@ spec:
               value: {{ .Values.postgresql.username | quote }}
             - name: PAPERLESS_REDIS
               value: {{ printf "redis://%s-redis:6379" $name | quote }}
+            - name: PAPERLESS_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.signingSecret.name }}
+                  key: {{ .Values.signingSecret.key }}
             - name: PAPERLESS_TIKA_ENABLED
               value: "1"
             - name: PAPERLESS_TIKA_ENDPOINT
