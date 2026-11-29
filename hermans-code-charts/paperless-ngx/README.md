@@ -2,7 +2,7 @@
 
 This chart reconstructs the resources last applied by the unavailable
 `charts.worli.dev` chart version 0.1.75. It preserves the existing resource
-names, images, PVCs, and service configuration; it is not the original chart
+names, PVCs, and service configuration; it is not the original chart
 and does not implement all of its options.
 
 The database password is stored as a SealedSecret for the Andromeda cluster
