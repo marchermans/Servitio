@@ -15,6 +15,6 @@ sessions and signed tokens. Duplicate documents are rejected and deleted from
 the consume directory; archive file generation defaults to always.
 
 Before deploying, back up PostgreSQL and the document volumes, and review the
-Argo CD diff carefully. Paperless automated sync is disabled in this repository.
-Major upgrades run database migrations; rollback requires restoring a compatible
-database and document backup.
+Argo CD diff carefully. Paperless automated sync and pruning are enabled. Major
+upgrades run database migrations; rollback requires restoring a compatible database
+and document backup.
