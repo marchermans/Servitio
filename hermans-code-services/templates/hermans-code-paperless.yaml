@@ -9,14 +9,12 @@ spec:
     server: "https://kubernetes.default.svc"
     namespace: hermans-code-paperless
   syncPolicy:
-    automated:
-      prune: true
     syncOptions:
       - CreateNamespace=true
   sources:
-    - repoURL: https://charts.worli.dev
-      chart: paperless-ngx
-      targetRevision: "0.*"
+    - repoURL: {{ .Values.repository.url }}
+      path: hermans-code-charts/paperless-ngx
+      targetRevision: HEAD
       helm:
         releaseName: hermans-code-paperless
         valuesObject:

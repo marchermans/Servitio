@@ -1,0 +1,25 @@
+{{- $name := include "paperless-ngx.fullname" . }}
+{{- range $component := list "" "postgresql" "redis" "gotenberg" "tika" }}
+{{- $ports := dict "" 8000 "postgresql" 5432 "redis" 6379 "gotenberg" 3000 "tika" 9998 }}
+{{- $portNames := dict "" "http" "postgresql" "tcp-postgresql" "redis" "tcp-redis" "gotenberg" "http-gotenberg" "tika" "http-tika" }}
+{{- $suffix := ternary (printf "-%s" $component) "" (ne $component "") }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}{{ $suffix }}
+  labels:
+    {{- include "paperless-ngx.labels" $ | nindent 4 }}
+spec:
+  {{- if eq $component "" }}
+  type: ClusterIP
+  {{- end }}
+  ports:
+    - name: {{ index $portNames $component }}
+      port: {{ index $ports $component }}
+      protocol: TCP
+      targetPort: {{ index $portNames $component }}
+  selector:
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    app.kubernetes.io/name: paperless-ngx{{ $suffix }}
+---
+{{- end }}

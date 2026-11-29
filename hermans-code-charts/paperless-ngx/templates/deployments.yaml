@@ -1,0 +1,129 @@
+{{- $name := include "paperless-ngx.fullname" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "paperless-ngx.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/name: paperless-ngx
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/name: paperless-ngx
+    spec:
+      containers:
+        - name: paperless
+          image: {{ .Values.paperless.image | quote }}
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PAPERLESS_DBHOST
+              value: {{ printf "%s-postgresql" $name | quote }}
+            - name: PAPERLESS_DBNAME
+              value: {{ .Values.postgresql.database | quote }}
+            - name: PAPERLESS_DBPASS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.databaseSecret.name }}
+                  key: {{ .Values.databaseSecret.key }}
+            - name: PAPERLESS_DBUSER
+              value: {{ .Values.postgresql.username | quote }}
+            - name: PAPERLESS_REDIS
+              value: {{ printf "redis://%s-redis:6379" $name | quote }}
+            - name: PAPERLESS_TIKA_ENABLED
+              value: "1"
+            - name: PAPERLESS_TIKA_ENDPOINT
+              value: {{ printf "http://%s-tika:9998" $name | quote }}
+            - name: PAPERLESS_TIKA_GOTENBERG_ENDPOINT
+              value: {{ printf "http://%s-gotenberg:3000" $name | quote }}
+            {{- range $key, $value := .Values.paperless.env.values }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8000
+          volumeMounts:
+            {{- range list "data" "media" "export" "consume" }}
+            - name: {{ . }}
+              mountPath: /usr/src/paperless/{{ . }}
+            {{- end }}
+      volumes:
+        {{- range list "data" "media" "export" "consume" }}
+        - name: {{ . }}
+          persistentVolumeClaim:
+            claimName: {{ $name }}-{{ . }}
+        {{- end }}
+---
+{{- range $component := list "postgresql" "redis" "gotenberg" "tika" }}
+{{- $config := index $.Values $component }}
+{{- $ports := dict "postgresql" 5432 "redis" 6379 "gotenberg" 3000 "tika" 9998 }}
+{{- $portNames := dict "postgresql" "tcp-postgresql" "redis" "tcp-redis" "gotenberg" "http-gotenberg" "tika" "http-tika" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-{{ $component }}
+  labels:
+    {{- include "paperless-ngx.labels" $ | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+      app.kubernetes.io/name: paperless-ngx-{{ $component }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ $.Release.Name }}
+        app.kubernetes.io/name: paperless-ngx-{{ $component }}
+    spec:
+      containers:
+        - name: {{ $component }}
+          image: {{ $config.image | quote }}
+          imagePullPolicy: IfNotPresent
+          {{- if eq $component "postgresql" }}
+          env:
+            - name: POSTGRES_DB
+              value: {{ $.Values.postgresql.database | quote }}
+            - name: POSTGRES_USER
+              value: {{ $.Values.postgresql.username | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.databaseSecret.name }}
+                  key: {{ $.Values.databaseSecret.key }}
+          {{- else if eq $component "redis" }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              chown -R redis:redis /data 2>/dev/null || true
+              exec docker-entrypoint.sh redis-server
+          {{- else if eq $component "gotenberg" }}
+          args:
+            - gotenberg
+            - --chromium-disable-javascript=true
+            - --chromium-allow-list=file:///tmp/.*
+          {{- end }}
+          ports:
+            - name: {{ index $portNames $component }}
+              containerPort: {{ index $ports $component }}
+          {{- if or (eq $component "postgresql") (eq $component "redis") }}
+          volumeMounts:
+            - name: data
+              mountPath: {{ if eq $component "postgresql" }}/var/lib/postgresql{{ else }}/data{{ end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ $name }}-{{ $component }}
+          {{- end }}
+---
+{{- end }}

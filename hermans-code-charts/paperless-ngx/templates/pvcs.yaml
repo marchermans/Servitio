@@ -1,0 +1,22 @@
+{{- $name := include "paperless-ngx.fullname" . }}
+{{- range $component := list "data" "media" "export" "consume" "postgresql" "redis" }}
+{{- $config := dict }}
+{{- if has $component (list "data" "media" "export" "consume") }}
+{{- $config = index $.Values.paperless.persistence $component }}
+{{- else }}
+{{- $config = (index $.Values $component).persistence }}
+{{- end }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-{{ $component }}
+  labels:
+    {{- include "paperless-ngx.labels" $ | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ $config.size }}
+---
+{{- end }}

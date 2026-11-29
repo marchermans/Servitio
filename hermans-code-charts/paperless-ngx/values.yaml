@@ -1,0 +1,41 @@
+paperless:
+  image: ghcr.io/paperless-ngx/paperless-ngx:2.20.13
+  env:
+    values: {}
+  persistence:
+    data:
+      size: 100Gi
+    media:
+      size: 100Gi
+    export:
+      size: 50Gi
+    consume:
+      size: 50Gi
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    hosts: []
+    tls: []
+
+postgresql:
+  image: docker.io/library/postgres:18.3
+  database: paperless
+  username: paperless
+  persistence:
+    size: 10Gi
+
+redis:
+  image: docker.io/library/redis:8.6.2
+  persistence:
+    size: 5Gi
+
+gotenberg:
+  image: docker.io/gotenberg/gotenberg:8.28
+
+tika:
+  image: docker.io/apache/tika:3.3.0.0
+
+databaseSecret:
+  name: paperless-database-credentials
+  key: password

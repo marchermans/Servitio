@@ -1,0 +1,30 @@
+{{- if .Values.paperless.ingress.enabled }}
+{{- $name := include "paperless-ngx.fullname" . }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "paperless-ngx.labels" . | nindent 4 }}
+  annotations:
+    {{- toYaml .Values.paperless.ingress.annotations | nindent 4 }}
+spec:
+  ingressClassName: {{ .Values.paperless.ingress.className }}
+  tls:
+    {{- toYaml .Values.paperless.ingress.tls | nindent 4 }}
+  rules:
+    {{- range .Values.paperless.ingress.hosts }}
+    - host: {{ .host }}
+      http:
+        paths:
+          {{- range .paths }}
+          - path: {{ .path }}
+            pathType: {{ .pathType }}
+            backend:
+              service:
+                name: {{ $name }}
+                port:
+                  number: 8000
+          {{- end }}
+    {{- end }}
+{{- end }}
