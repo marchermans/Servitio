@@ -22,7 +22,7 @@ spec:
         valuesObject:
           actual:
             image:
-              tag: 26.10.0-alpine
+              tag: 26.11.0-alpine
             persistence:
               enabled: true
               size: 10Gi
