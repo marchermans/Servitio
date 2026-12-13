@@ -59,6 +59,11 @@ spec:
               value: {{ .Values.protonvpn.serverCountries | quote }}
             - name: FIREWALL_OUTBOUND_SUBNETS
               value: {{ .Values.protonvpn.firewallOutboundSubnets | quote }}
+            # Inbound counterpart: gluetun DROPs all non-loopback INPUT by
+            # default, which blocks Traefik -> app containers. Allow the
+            # service ports through eth0 (k8s sidecar pattern).
+            - name: FIREWALL_INPUT_PORTS
+              value: {{ .Values.protonvpn.firewallInputPorts | quote }}
             # Keep using the pod's resolv.conf (cluster DNS) instead of forcing
             # DoH; 10.43.0.0/16 bypasses the tunnel via FIREWALL_OUTBOUND_SUBNETS.
             - name: DNS_KEEP_NAMESERVER

@@ -21,6 +21,10 @@ protonvpn:
   # Subnets allowed to bypass the VPN tunnel: cluster pod CIDR (10.42.0.0/16,
   # per-node /24s) and service CIDR (10.43.0.0/16, incl. CoreDNS at 10.43.0.10).
   firewallOutboundSubnets: "10.42.0.0/16,10.43.0.0/16"
+  # gluetun's firewall sets the pod INPUT policy to DROP; these are the app
+  # ports Traefik (and other cluster pods) must reach through eth0. Without
+  # this every ingress request dies with a Gateway Timeout.
+  firewallInputPorts: "6789,8989,7878,9696,5055"
 
 persistence:
   # Single-replica Longhorn class; volumes are excluded from recurring backups
