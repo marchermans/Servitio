@@ -1,5 +1,5 @@
 {{- $name := include "usenet.fullname" . }}
-{{- range $component := list "media" "nzbget-config" "sonarr-config" "gluetun-config" }}
+{{- range $component := list "media" "nzbget-config" "sonarr-config" "gluetun-config" "radarr-config" "prowlarr-config" "seerr-config" "jellyfin-config" }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -13,8 +13,15 @@ metadata:
     recurring-job.longhorn.io/source: "enabled"
     recurring-job-group.longhorn.io/no-backup: "enabled"
 spec:
+  # The media volume is shared between the usenet pod (writes via hardlink
+  # imports) and the Jellyfin pod (reads): RWX. Everything else has a single
+  # consumer and stays RWO.
   accessModes:
+    {{- if eq $component "media" }}
+    - ReadWriteMany
+    {{- else }}
     - ReadWriteOnce
+    {{- end }}
   storageClassName: {{ $.Values.persistence.storageClass }}
   resources:
     requests:

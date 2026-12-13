@@ -1,0 +1,77 @@
+{{- $name := include "usenet.fullname" . }}
+# Jellyfin runs as its own pod, decoupled from the download stack: it only reads
+# the shared RWX media volume and serves internal clients, so it needs no VPN
+# sidecar. Its labels deliberately use a different app.kubernetes.io/name than
+# the usenet pod — Service selectors are equality-only, so sharing instance+name
+# would make the -nzbget/-sonarr/-radarr/... Services select this pod too.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-jellyfin
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/name: hermans-code-usenet-jellyfin
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+spec:
+  replicas: 1
+  # Recreate: the config PVC has a single consumer; avoid two pods mounting it.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/name: hermans-code-usenet-jellyfin
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/name: hermans-code-usenet-jellyfin
+    spec:
+      containers:
+        - name: jellyfin
+          image: {{ .Values.images.jellyfin }}
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+          ports:
+            - name: http
+              containerPort: 8096
+          resources:
+            {{- toYaml .Values.jellyfin.resources | nindent 12 }}
+          volumeMounts:
+            # Shared RWX media volume (same claim as the usenet pod). Read-only:
+            # Jellyfin only serves files imported by Sonarr/Radarr.
+            - name: media
+              mountPath: /data
+              readOnly: true
+            - name: jellyfin-config
+              mountPath: /config
+      volumes:
+        - name: media
+          persistentVolumeClaim:
+            claimName: {{ $name }}-media
+        - name: jellyfin-config
+          persistentVolumeClaim:
+            claimName: {{ $name }}-jellyfin-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-jellyfin
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/name: hermans-code-usenet-jellyfin
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/name: hermans-code-usenet-jellyfin
+  ports:
+    - name: http
+      port: 8096
+      targetPort: http

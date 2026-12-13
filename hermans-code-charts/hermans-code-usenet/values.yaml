@@ -1,11 +1,16 @@
-# Usenet stack: NZBGet (downloader) + Sonarr (library manager) in a single pod,
+# Media stack: NZBGet + Sonarr + Radarr + Prowlarr + Seerr in a single pod with
 # all egress routed through Proton VPN via a gluetun native sidecar that owns
-# the shared network namespace.
+# the shared network namespace; Jellyfin runs as a separate read-only pod on the
+# shared RWX media volume (no VPN needed — internal service only).
 
 images:
   gluetun: qmcgaw/gluetun:v3.41.3
   nzbget: lscr.io/linuxserver/nzbget:v26.3-ls276
   sonarr: lscr.io/linuxserver/sonarr:4.0.20.3014-ls9
+  radarr: lscr.io/linuxserver/radarr:7.0.3.10918-ls330
+  prowlarr: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls172
+  seerr: ghcr.io/seerr-team/seerr:v3.0.1
+  jellyfin: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls63
   # Small utility image for the one-shot volume permission fix initContainer.
   busybox: busybox:1.37.0
 
@@ -22,10 +27,15 @@ persistence:
   # via PVC labels (see templates/pvcs.yaml).
   storageClass: media-storage
   volumes:
+    # RWX — shared between the usenet pod (writes) and Jellyfin pod (reads).
     media: 200Gi
     nzbget-config: 5Gi
     sonarr-config: 5Gi
     gluetun-config: 1Gi
+    radarr-config: 5Gi
+    prowlarr-config: 5Gi
+    seerr-config: 5Gi
+    jellyfin-config: 5Gi
 
 ingress:
   enabled: true
@@ -35,3 +45,23 @@ ingress:
       serviceSuffix: sonarr
     - host: nzbget.internal.hermans-code.com
       serviceSuffix: nzbget
+    - host: radarr.internal.hermans-code.com
+      serviceSuffix: radarr
+    - host: prowlarr.internal.hermans-code.com
+      serviceSuffix: prowlarr
+    - host: seerr.internal.hermans-code.com
+      serviceSuffix: seerr
+    # Jellyfin lives in its own pod; same internal entrypoint.
+    - host: media.internal.hermans-code.com
+      serviceSuffix: jellyfin
+
+# Jellyfin serves the library to LAN clients and occasionally transcodes;
+# requests guarantee a share, limits allow burst headroom for encodes.
+jellyfin:
+  resources:
+    requests:
+      cpu: "1"
+      memory: 2Gi
+    limits:
+      cpu: "4"
+      memory: 6Gi

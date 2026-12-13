@@ -36,7 +36,7 @@ spec:
               mountPath: /downloads
         # gluetun native sidecar (restartPolicy: Always in initContainers,
         # k8s >= 1.30): starts first and owns the pod network namespace — all
-        # egress from nzbget and sonarr leaves through the Proton VPN tunnel.
+        # egress from every app container leaves through the Proton VPN tunnel.
         # The startupProbe gates the app containers until tun0 exists; the
         # livenessProbe restarts the sidecar if the interface is ever lost.
         - name: gluetun
@@ -114,6 +114,47 @@ spec:
               mountPath: /downloads
             - name: sonarr-config
               mountPath: /config
+        - name: radarr
+          image: {{ .Values.images.radarr }}
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+          ports:
+            - name: radarr
+              containerPort: 7878
+          volumeMounts:
+            # Same /downloads mount as nzbget/sonarr so movie imports hardlink
+            # within one filesystem (root folder: /downloads/movies).
+            - name: media
+              mountPath: /downloads
+            - name: radarr-config
+              mountPath: /config
+        - name: prowlarr
+          image: {{ .Values.images.prowlarr }}
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+          ports:
+            - name: prowlarr
+              containerPort: 9696
+          volumeMounts:
+            # Indexer manager only — no media access needed.
+            - name: prowlarr-config
+              mountPath: /config
+        - name: seerr
+          image: {{ .Values.images.seerr }}
+          ports:
+            - name: seerr
+              containerPort: 5055
+          volumeMounts:
+            # Seerr never touches media files; it drives Sonarr/Radarr over
+            # localhost (same pod) and Jellyfin via its in-cluster Service.
+            - name: seerr-config
+              mountPath: /app/config
       volumes:
         - name: media
           persistentVolumeClaim:
@@ -127,3 +168,12 @@ spec:
         - name: gluetun-config
           persistentVolumeClaim:
             claimName: {{ include "usenet.fullname" . }}-gluetun-config
+        - name: radarr-config
+          persistentVolumeClaim:
+            claimName: {{ include "usenet.fullname" . }}-radarr-config
+        - name: prowlarr-config
+          persistentVolumeClaim:
+            claimName: {{ include "usenet.fullname" . }}-prowlarr-config
+        - name: seerr-config
+          persistentVolumeClaim:
+            claimName: {{ include "usenet.fullname" . }}-seerr-config

@@ -28,3 +28,48 @@ spec:
     - name: http
       port: 8989
       targetPort: sonarr
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-radarr
+  labels:
+    {{- include "usenet.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "usenet.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 7878
+      targetPort: radarr
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-prowlarr
+  labels:
+    {{- include "usenet.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "usenet.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 9696
+      targetPort: prowlarr
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-seerr
+  labels:
+    {{- include "usenet.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "usenet.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 5055
+      targetPort: seerr

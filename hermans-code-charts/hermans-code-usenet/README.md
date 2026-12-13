@@ -1,13 +1,20 @@
 # hermans-code-usenet
 
-NZBGet + Sonarr in a single pod, with all egress routed through Proton VPN via
-a gluetun native sidecar that owns the shared network namespace. Intended for
-public-domain media (early-1900s film/TV); Usenet is preferred over torrents
-for older content because it does not depend on seeders staying online.
+Media stack for public-domain content (early-1900s film/TV). Two pods:
+
+- **usenet pod** — NZBGet (downloader), Sonarr (TV), Radarr (movies), Prowlarr
+  (indexer manager) and Seerr (requests/discovery UI) in one pod; all egress
+  routed through Proton VPN via a gluetun native sidecar that owns the shared
+  network namespace. Usenet is preferred over torrents for older content
+  because it does not depend on seeders staying online.
+- **jellyfin pod** — media server at `media.internal.hermans-code.com`, its own
+  Deployment reading the shared RWX media volume read-only. No VPN sidecar: it
+  only serves internal clients, so it stays decoupled from the download stack's
+  lifecycle and network namespace.
 
 ## Storage
 
-All four PVCs use the `media-storage` Longhorn class (single replica, defined in
+All eight PVCs use the `media-storage` Longhorn class (single replica, defined in
 Andromeda `core-charts/longhorn-extras`) and are **excluded from recurring
 backups**: they carry `recurring-job.longhorn.io/source: enabled` plus a
 `recurring-job-group.longhorn.io/no-backup: enabled` label. Longhorn only
@@ -15,11 +22,16 @@ auto-adds volumes with *no* recurring-job labels to the `default` group, and no
 RecurringJob exists for `no-backup`, so nothing runs against these volumes. To
 opt one back in (e.g. Sonarr config), remove both labels from its PVC.
 
-The media volume is mounted at `/downloads` in both NZBGet and Sonarr:
-NZBGet's default `DestDir=/downloads` works unmodified, paths match exactly so
-Sonarr needs no remote path mapping, and imports hardlink within one filesystem.
-Add `/downloads/tv` as the Sonarr root folder; raw downloads land in the volume
-root and are imported (hardlinked) into the library tree.
+The **media volume is RWX** (`ReadWriteMany`) — the only shared volume: the
+usenet pod writes to it, the Jellyfin pod reads from it. It is mounted at
+`/downloads` in NZBGet, Sonarr and Radarr (NZBGet's default `DestDir=/downloads`
+works unmodified, paths match exactly so no remote path mapping is needed, and
+imports hardlink within one filesystem) and read-only at `/data` in Jellyfin.
+Add `/downloads/tv` as the Sonarr root folder and `/downloads/movies` as the
+Radarr root folder; raw downloads land in the volume root and are imported
+(hardlinked) into the library tree, which Jellyfin then serves from `/data`.
+
+All other PVCs (per-app configs) have a single consumer and stay RWO.
 
 ## Before first sync
 
@@ -29,14 +41,30 @@ deployment stays in `CreateContainerConfigError` — safe, but nothing downloads
 
 ## Post-deploy setup (one-time, in web UIs)
 
-1. **NZBGet** (`https://nzbget.internal.hermans-code.com`): add your Usenet
+Order matters loosely — set up indexers first so the *Arr apps can sync them.
+
+1. **Prowlarr** (`https://prowlarr.internal.hermans-code.com`): add your Usenet
+   indexers under *Indexers*, then *Settings → Apps*: add Sonarr (server URL
+   `http://localhost:8989`, API key from Sonarr's *General* settings) and Radarr
+   (`http://localhost:7878`) so Prowlarr syncs indexers to both.
+2. **NZBGet** (`https://nzbget.internal.hermans-code.com`): add your Usenet
    provider(s) under *Settings → News servers* (a paid provider with good
    retention is required; NZBGet ships without one), then change the default
    credentials (*Settings → Security*, default user `nzbget`). Optionally add a
    category named `sonarr` so Sonarr jobs are grouped.
-2. **Sonarr** (`https://sonarr.internal.hermans-code.com`): *Settings → Download
-   Clients → NZBGet*: host `localhost`, port `6789`, the credentials from step 1,
+3. **Sonarr** (`https://sonarr.internal.hermans-code.com`): *Settings → Download
+   Clients → NZBGet*: host `localhost`, port `6789`, the credentials from step 2,
    category `sonarr`. Add `/downloads/tv` as root folder.
+4. **Radarr** (`https://radarr.internal.hermans-code.com`): same download client
+   (host `localhost`, port `6789`); add `/downloads/movies` as root folder.
+5. **Jellyfin** (`https://media.internal.hermans-code.com`): run the first-run
+   wizard, then add libraries pointing at `/data/tv` and `/data/movies`.
+6. **Seerr** (`https://seerr.internal.hermans-code.com`): in the setup wizard
+   connect Jellyfin with URL `http://hermans-code-usenet-jellyfin:8096` (in-cluster
+   Service DNS — Seerr runs in a different pod) and an API key from Jellyfin's
+   *Dashboard → API Keys*; then link Sonarr (`http://localhost:8989`) and Radarr
+   (`http://localhost:7878`) with root folders `/downloads/tv` / `/downloads/movies`.
+   Requests flow Seerr → *Arr → NZBGet → import → Jellyfin.
 
 ## Ingress / DNS
 
@@ -65,3 +93,9 @@ curl -sk https://sonarr.internal.hermans-code.com/ping
   `tun0` gate and recover the sidecar instead.
 - App containers run as UID/GID 1000 (`PUID`/`PGID`); a one-shot initContainer
   fixes ownership of fresh media volumes, which mount root-owned otherwise.
+- Jellyfin is deliberately outside the VPN pod: normal operation needs no
+  internet (metadata fetches are optional), so its restarts never bounce the
+  download stack and vice versa. The two pods share the media volume only
+  through RWX storage.
+- Seerr's config lives in `/app/config` (official image layout, not the
+  linuxserver `/config` convention) — hence no `PUID`/`PGID` env for it.
