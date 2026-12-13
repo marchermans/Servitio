@@ -62,10 +62,14 @@ ingress:
 # Jellyfin serves the library to LAN clients and occasionally transcodes;
 # requests guarantee a share, limits allow burst headroom for encodes.
 jellyfin:
+  transcodes:
+    sizeLimit: 50Gi
   resources:
     requests:
       cpu: "1"
       memory: 2Gi
+      ephemeral-storage: 50Gi
     limits:
       cpu: "4"
       memory: 6Gi
+      ephemeral-storage: 52Gi

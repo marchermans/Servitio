@@ -29,6 +29,8 @@ spec:
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/name: hermans-code-usenet-jellyfin
     spec:
+      securityContext:
+        fsGroup: 1000
       containers:
         - name: jellyfin
           image: {{ .Values.images.jellyfin }}
@@ -50,6 +52,8 @@ spec:
               readOnly: true
             - name: jellyfin-config
               mountPath: /config
+            - name: transcodes
+              mountPath: /config/cache/transcodes
       volumes:
         - name: media
           persistentVolumeClaim:
@@ -57,6 +61,9 @@ spec:
         - name: jellyfin-config
           persistentVolumeClaim:
             claimName: {{ $name }}-jellyfin-config
+        - name: transcodes
+          emptyDir:
+            sizeLimit: {{ .Values.jellyfin.transcodes.sizeLimit }}
 ---
 apiVersion: v1
 kind: Service

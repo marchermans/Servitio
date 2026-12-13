@@ -33,6 +33,12 @@ Radarr root folder; raw downloads land in the volume root and are imported
 
 All other PVCs (per-app configs) have a single consumer and stay RWO.
 
+Jellyfin writes temporary transcode segments to a disk-backed 50 GiB `emptyDir`
+at `/config/cache/transcodes`. Its contents are removed with the pod. Before
+deploying this mount for the first time, stop playback and clear stale files from
+the existing directory on the config PVC; the mount would otherwise hide those
+files without freeing their space.
+
 ## Before first sync
 
 Seal the Proton VPN WireGuard private key into `templates/sealed-secret.yaml`
