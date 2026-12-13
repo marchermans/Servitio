@@ -1,0 +1,30 @@
+{{- $name := include "usenet.fullname" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-nzbget
+  labels:
+    {{- include "usenet.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "usenet.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 6789
+      targetPort: nzbget
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-sonarr
+  labels:
+    {{- include "usenet.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "usenet.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8989
+      targetPort: sonarr

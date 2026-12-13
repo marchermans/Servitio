@@ -1,0 +1,23 @@
+{{- $name := include "usenet.fullname" . }}
+{{- range $component := list "media" "nzbget-config" "sonarr-config" "gluetun-config" }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-{{ $component }}
+  labels:
+    {{- include "usenet.labels" $ | nindent 4 }}
+    # Backup exclusion: Longhorn auto-adds volumes with NO recurring-job labels
+    # to the 'default' group (weekly backup + daily snapshot). Marking these
+    # PVCs as a label source and assigning them to the 'no-backup' group — for
+    # which no RecurringJob exists — keeps them out of every recurring job.
+    recurring-job.longhorn.io/source: "enabled"
+    recurring-job-group.longhorn.io/no-backup: "enabled"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: {{ $.Values.persistence.storageClass }}
+  resources:
+    requests:
+      storage: {{ index $.Values.persistence.volumes $component }}
+---
+{{- end }}

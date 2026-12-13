@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hermans-code-usenet
+  namespace: argocd
+spec:
+  project: hermans-code
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: hermans-code-usenet
+  syncPolicy:
+    automated:
+      prune: true
+    syncOptions:
+      - CreateNamespace=true
+  sources:
+    - repoURL: {{ .Values.repository.url }}
+      path: hermans-code-charts/hermans-code-usenet
+      targetRevision: HEAD
+      helm:
+        releaseName: hermans-code-usenet

@@ -1,0 +1,37 @@
+# Usenet stack: NZBGet (downloader) + Sonarr (library manager) in a single pod,
+# all egress routed through Proton VPN via a gluetun native sidecar that owns
+# the shared network namespace.
+
+images:
+  gluetun: qmcgaw/gluetun:v3.41.3
+  nzbget: lscr.io/linuxserver/nzbget:v26.3-ls276
+  sonarr: lscr.io/linuxserver/sonarr:4.0.20.3014-ls9
+  # Small utility image for the one-shot volume permission fix initContainer.
+  busybox: busybox:1.37.0
+
+protonvpn:
+  # The WireGuard private key lives in SealedSecret 'protonvpn-wireguard-key'
+  # (key 'wireguard_private_key'); see README.md for sealing instructions.
+  serverCountries: Netherlands
+  # Subnets allowed to bypass the VPN tunnel: cluster pod CIDR (10.42.0.0/16,
+  # per-node /24s) and service CIDR (10.43.0.0/16, incl. CoreDNS at 10.43.0.10).
+  firewallOutboundSubnets: "10.42.0.0/16,10.43.0.0/16"
+
+persistence:
+  # Single-replica Longhorn class; volumes are excluded from recurring backups
+  # via PVC labels (see templates/pvcs.yaml).
+  storageClass: media-storage
+  volumes:
+    media: 200Gi
+    nzbget-config: 5Gi
+    sonarr-config: 5Gi
+    gluetun-config: 1Gi
+
+ingress:
+  enabled: true
+  # Served on the Traefik 'internal' entrypoint only — never the public plane.
+  hosts:
+    - host: sonarr.internal.hermans-code.com
+      serviceSuffix: sonarr
+    - host: nzbget.internal.hermans-code.com
+      serviceSuffix: nzbget

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: hermans-code-usenet
+description: Usenet download stack (NZBGet + Sonarr) with all egress routed through Proton VPN via a gluetun sidecar
+type: application
+version: 1.0.0
+appVersion: "4.0.20"

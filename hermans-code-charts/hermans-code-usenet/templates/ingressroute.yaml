@@ -1,0 +1,38 @@
+{{- if .Values.ingress.enabled }}
+{{- $name := include "usenet.fullname" . }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $name }}-internal-tls
+  labels:
+    {{- include "usenet.labels" . | nindent 4 }}
+spec:
+  secretName: {{ $name }}-internal-tls
+  dnsNames:
+    {{- range .Values.ingress.hosts }}
+    - {{ .host }}
+    {{- end }}
+  issuerRef:
+    name: letsencrypt-dns
+    kind: ClusterIssuer
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ $name }}-internal
+  labels:
+    {{- include "usenet.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - internal # private listener only — never the public plane
+  routes:
+    {{- range .Values.ingress.hosts }}
+    - match: Host(`{{ .host }}`)
+      kind: Rule
+      services:
+        - name: {{ $name }}-{{ .serviceSuffix }}
+          port: http
+    {{- end }}
+  tls:
+    secretName: {{ $name }}-internal-tls
+{{- end }}

@@ -1,0 +1,129 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "usenet.fullname" . }}
+  labels:
+    {{- include "usenet.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # RWO volumes: a single pod may hold them at a time.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "usenet.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "usenet.selectorLabels" . | nindent 8 }}
+    spec:
+      securityContext:
+        fsGroup: 1000
+      initContainers:
+        # Fresh Longhorn volumes mount as root:root 0755; fsGroup alone does not
+        # grant group write. Fix the media volume top-level ownership once so
+        # NZBGet (UID 1000) can write and Sonarr can hardlink from it.
+        - name: fix-media-permissions
+          image: {{ .Values.images.busybox }}
+          command: ["sh", "-c"]
+          args:
+            - |
+              if [ "$(stat -c '%u:%g' /downloads)" != "1000:1000" ]; then
+                chown 1000:1000 /downloads
+              fi
+          volumeMounts:
+            - name: media
+              mountPath: /downloads
+        # gluetun native sidecar (restartPolicy: Always in initContainers,
+        # k8s >= 1.30): starts first and owns the pod network namespace — all
+        # egress from nzbget and sonarr leaves through the Proton VPN tunnel.
+        # The startupProbe gates the app containers until tun0 exists; the
+        # livenessProbe restarts the sidecar if the interface is ever lost.
+        - name: gluetun
+          image: {{ .Values.images.gluetun }}
+          restartPolicy: Always
+          securityContext:
+            capabilities:
+              add: ["NET_ADMIN"]
+          env:
+            - name: VPN_SERVICE_PROVIDER
+              value: protonvpn
+            - name: VPN_TYPE
+              value: wireguard
+            - name: WIREGUARD_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: protonvpn-wireguard-key
+                  key: wireguard_private_key
+            - name: SERVER_COUNTRIES
+              value: {{ .Values.protonvpn.serverCountries | quote }}
+            - name: FIREWALL_OUTBOUND_SUBNETS
+              value: {{ .Values.protonvpn.firewallOutboundSubnets | quote }}
+            # Keep using the pod's resolv.conf (cluster DNS) instead of forcing
+            # DoH; 10.43.0.0/16 bypasses the tunnel via FIREWALL_OUTBOUND_SUBNETS.
+            - name: DNS_KEEP_NAMESERVER
+              value: "on"
+            # gluetun's internal healthcheck false-positives under NAT layers
+            # (qdm12/gluetun#2942); rely on the external probes instead.
+            - name: HEALTH_RESTART_VPN
+              value: "off"
+          volumeMounts:
+            - name: gluetun-config
+              mountPath: /gluetun
+          startupProbe:
+            exec:
+              command: ["ip", "link", "show", "tun0"]
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            exec:
+              command: ["ip", "link", "show", "tun0"]
+            periodSeconds: 30
+            failureThreshold: 3
+      containers:
+        - name: nzbget
+          image: {{ .Values.images.nzbget }}
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+          ports:
+            - name: nzbget
+              containerPort: 6789
+          volumeMounts:
+            # Same path as sonarr's mount: NZBGet's default DestDir=/downloads
+            # works unmodified and Sonarr needs no remote path mapping, so
+            # imports hardlink within one filesystem.
+            - name: media
+              mountPath: /downloads
+            - name: nzbget-config
+              mountPath: /config
+        - name: sonarr
+          image: {{ .Values.images.sonarr }}
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+          ports:
+            - name: sonarr
+              containerPort: 8989
+          volumeMounts:
+            - name: media
+              mountPath: /downloads
+            - name: sonarr-config
+              mountPath: /config
+      volumes:
+        - name: media
+          persistentVolumeClaim:
+            claimName: {{ include "usenet.fullname" . }}-media
+        - name: nzbget-config
+          persistentVolumeClaim:
+            claimName: {{ include "usenet.fullname" . }}-nzbget-config
+        - name: sonarr-config
+          persistentVolumeClaim:
+            claimName: {{ include "usenet.fullname" . }}-sonarr-config
+        - name: gluetun-config
+          persistentVolumeClaim:
+            claimName: {{ include "usenet.fullname" . }}-gluetun-config
