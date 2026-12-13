@@ -56,6 +56,10 @@ curl -sk https://sonarr.internal.hermans-code.com/ping
 ## Notes
 
 - Port forwarding is intentionally off — Usenet needs no inbound connections.
+- `DNS_KEEP_NAMESERVER=on` keeps app DNS on cluster CoreDNS so in-cluster service
+  discovery and internal-only names stay resolvable; domain lookups then leave via
+  node egress instead of the tunnel — a deliberate tradeoff (gluetun logs a warning
+  for it).
 - `HEALTH_RESTART_VPN=off` disables gluetun's internal healthcheck (known false
   positives under NAT, qdm12/gluetun#2942); external startup/liveness probes on
   `tun0` gate and recover the sidecar instead.
