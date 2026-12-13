@@ -35,8 +35,9 @@ if [ -z "${secret_value}" ]; then
     exit 2
 fi
 
-# Client-side dry-run Secret -> kubeseal. The sync-wave annotation makes ArgoCD
-# apply the SealedSecret before the Deployment that references it.
+# Client-side dry-run Secret -> kubeseal. No sync-wave annotation: the cluster's
+# existing SealedSecrets carry none, and wave gating on a kind without health
+# checks can block later waves; the Deployment retries until the Secret exists.
 kubectl create secret generic "$SECRET_NAME" -n "$SERVICE_NAMESPACE" \
     --from-literal="$KEY_NAME=$secret_value" \
     --dry-run=client -o yaml | kubeseal --format yaml > "$SECRET_FILE"
@@ -46,7 +47,5 @@ if [ $seal_status -ne 0 ] || [ ! -s "$SECRET_FILE" ]; then
     rm -f "$SECRET_FILE"
     exit 3
 fi
-
-yq eval -i '.metadata.annotations."argocd.argoproj.io/sync-wave" = "-1"' "$SECRET_FILE"
 
 echo "Sealed secret written to $SECRET_FILE"
