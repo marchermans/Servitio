@@ -32,7 +32,7 @@ persistence:
   storageClass: media-storage
   volumes:
     # RWX — shared between the usenet pod (writes) and Jellyfin pod (reads).
-    media: 200Gi
+    media: 400Gi
     nzbget-config: 5Gi
     sonarr-config: 5Gi
     gluetun-config: 1Gi
